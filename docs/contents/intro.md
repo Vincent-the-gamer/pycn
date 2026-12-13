@@ -38,11 +38,11 @@ That's right! PyCN has exactly the same coding style as Python, but as you can s
 
 PyCN mirrors Python's statements, expressions and data literals, then translates them back to Python before execution. Chinese numerals, full-width punctuation and local `.pycn` imports are supported as well.
 
-The [Syntax Reference](./syntax.md) lists every supported keyword, operator, built-in function and method, along with the constructs that are not implemented yet.
+The [Syntax Reference](./syntax.md) lists every supported keyword, operator, built-in function, method and statement, along with the current limitations.
 
 ## Install PyCN
 
-Pre-built binaries are available on [GitHub Releases](https://github.com/Vincent-the-gamer/pycn/releases). Download the archive for your platform, extract it, and you're ready to go.
+Pre-built packages are available on [GitHub Releases](https://github.com/Vincent-the-gamer/pycn/releases). Download the archive for your platform, extract it, and you're ready to go; bare binaries are not published.
 
 Each release package includes the `pycn` binary and the Python standard library — no system Python or Rust toolchain required.
 

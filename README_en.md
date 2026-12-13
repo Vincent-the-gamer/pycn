@@ -34,7 +34,10 @@ pycn/
 
 # Install
 
-Download the pre-built package for your platform from [GitHub Releases](https://github.com/Vincent-the-gamer/pycn/releases), extract it, and you're ready to go — no Python or Rust installation required.
+Download the complete package for your platform from [GitHub Releases](https://github.com/Vincent-the-gamer/pycn/releases), extract it, and you're ready to go — no Python or Rust installation required.
+
+> [!IMPORTANT]
+> Releases only ship complete archives that include `python-stdlib/`. Bare binaries are not published because they cannot run without the standard library next to them.
 
 ### Supported Platforms
 

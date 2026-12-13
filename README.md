@@ -34,7 +34,10 @@ pycn/
 
 # 安装
 
-从 [GitHub Releases](https://github.com/Vincent-the-gamer/pycn/releases) 下载对应平台的预编译包，解压即可使用，无需安装 Python 或 Rust。
+从 [GitHub Releases](https://github.com/Vincent-the-gamer/pycn/releases) 下载对应平台的完整压缩包，解压即可使用，无需安装 Python 或 Rust。
+
+> [!IMPORTANT]
+> Release 只提供包含 `python-stdlib/` 的完整压缩包，不单独提供裸二进制。裸二进制脱离同目录的标准库无法运行。
 
 ### 支持平台
 
