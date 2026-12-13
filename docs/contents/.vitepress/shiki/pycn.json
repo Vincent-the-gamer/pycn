@@ -76,7 +76,7 @@
     "builtin-functions": {
       "patterns": [
         {
-          "match": "(?<!\\.)\\b(__import__|abs|绝对值|aiter|all|全部为真|any|有一个为真|anext|ascii|bin|breakpoint|callable|chr|compile|copyright|credits|delattr|dir|divmod|enumerate|索引迭代|eval|解析|exec|执行|exit|退出|filter|过滤|format|getattr|globals|全局变量|hasattr|hash|help|hex|id|编号|input|输入|isinstance|实例判断|issubclass|子类判断|iter|len|长度|license|locals|本地变量|map|映射|max|最大值|memoryview|min|最小值|next|oct|open|打开|ord|pow|print|打印|quit|退出|range|范围|reload|repr|reversed|round|setattr|sorted|sum|求和|vars|zip|拉链)\\b",
+          "match": "(?<!\\.)\\b(__import__|abs|绝对值|aiter|真假|字符|码位|十六进制|八进制|二进制|四舍五入|求幂|除余|反转|迭代器|下一个|哈希|可调用|原样|格式化|属性获取|属性设置|属性存在|属性删除|冻结集合|all|全部为真|any|有一个为真|anext|ascii|bin|breakpoint|callable|chr|compile|copyright|credits|delattr|dir|divmod|enumerate|索引迭代|eval|求值|exec|执行|exit|退出|filter|过滤|format|getattr|globals|全局变量表|hasattr|hash|help|hex|id|编号|input|输入|isinstance|实例判断|issubclass|子类判断|iter|len|长度|license|locals|本地变量表|map|映射|max|最大值|memoryview|min|最小值|next|oct|open|打开|ord|pow|print|打印|quit|退出|range|范围|reload|repr|reversed|round|setattr|sorted|sum|求和|vars|变量表|zip|拉链)\\b",
           "name": "support.function.builtin.pycn"
         },
         {
@@ -96,7 +96,7 @@
       ]
     },
     "builtin-types": {
-      "match": "(?<!\\.)\\b(bool|bytearray|bytes|classmethod|类方法|complex|dict|字典|float|小数|frozenset|int|整数|list|列表|object|对象|property|属性|set|集合|slice|切片|staticmethod|静态方法|str|字符串|tuple|元组|type|类型|super|父类)\\b",
+      "match": "(?<!\\.)\\b(bool|真假|bytearray|bytes|字节|bytearray|字节数组|frozenset|冻结集合|complex|复数|classmethod|类方法|complex|dict|字典|float|小数|frozenset|int|整数|list|列表|object|对象|property|属性|set|集合|slice|切片|staticmethod|静态方法|str|字符串|tuple|元组|type|类型|super|父类)\\b",
       "name": "support.type.pycn"
     },
     "call-wrapper-inheritance": {
@@ -2106,7 +2106,7 @@
           "name": "keyword.control.import.pycn"
         }
       },
-      "match": "\\b(?:(和|and|断言|assert|异步的|async|等待|await|跳出|break|类|class|继续|continue|定义|def|删除|del|要不然|elif|否则|else|意外情况|except|最终|finally|迭代|for|从|from|全局的|global|如果|if|在|in|是|is|(?<=\\.)拉姆达|(?<=\\.)lambda|拉姆达(?=\\s*[.=])|lambda(?=\\s*[.=])|拉姆达|lambda|非局部|nonlocal|非|not|或|or|过|pass|举起|raise|返回|return|尝试|try|当|while|带上|with|产出|yield)|(作为|as|导入|import))\\b"
+      "match": "\\b(?:(和|and|断言|assert|异步的|async|等待|await|跳出|break|类|class|继续|continue|定义|def|删除|del|要不然|elif|否则|else|意外情况|except|最终|finally|迭代|for|从|from|全局的|global|如果|if|在|in|不在|not in|是|is|不是|is not|海象|:=|箭头|->|(?<=\\.)拉姆达|(?<=\\.)lambda|拉姆达(?=\\s*[.=])|lambda(?=\\s*[.=])|拉姆达|lambda|非局部|nonlocal|非|not|或|or|过|pass|举起|raise|返回|return|尝试|try|当|while|带上|with|产出|yield)|(作为|as|导入|import))\\b"
     },
     "illegal-object-name": {
       "match": "\\b(真|True|假|False|空|None)\\b",

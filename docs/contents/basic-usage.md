@@ -64,7 +64,7 @@ Local `.pycn` files can be imported by file name. The CLI resolves the module ne
 pycn run 主程序.pycn
 ```
 
-Only plain module names are resolved; dotted module paths are not supported.
+Dotted external modules (for example `import os.path`) work normally; local `.pycn` files are registered by file name and do not form importable package hierarchies.
 
 ## Interact with Python virtualenvs
 
