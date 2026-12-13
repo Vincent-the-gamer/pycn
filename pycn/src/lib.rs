@@ -75,15 +75,82 @@ fn collect_imports_from_ast(ast: &parser::ast::AstNode, dir: &Path, modules: &mu
                 collect_imports_from_ast(stmt, dir, modules);
             }
         }
-        AstNode::Import { module, .. } | AstNode::ImportFrom { module, .. } => {
-            let pycn_path = dir.join(format!("{}.pycn", module));
-            if pycn_path.exists() && !modules.contains_key(module) {
-                if let Ok(code) = std::fs::read_to_string(&pycn_path) {
-                    collect_py_modules(&code, &pycn_path, modules);
+        AstNode::If { body, orelse, .. } => {
+            for stmt in body.iter().chain(orelse.iter()) {
+                collect_imports_from_ast(stmt, dir, modules);
+            }
+        }
+        AstNode::While { body, orelse, .. } | AstNode::For { body, orelse, .. } => {
+            for stmt in body.iter().chain(orelse.iter()) {
+                collect_imports_from_ast(stmt, dir, modules);
+            }
+        }
+        AstNode::Try { body, handlers, orelse, finalbody } => {
+            for stmt in body.iter().chain(orelse.iter()).chain(finalbody.iter()) {
+                collect_imports_from_ast(stmt, dir, modules);
+            }
+            for handler in handlers {
+                for stmt in &handler.body {
+                    collect_imports_from_ast(stmt, dir, modules);
                 }
             }
         }
+        AstNode::With { body, .. } => {
+            for stmt in body {
+                collect_imports_from_ast(stmt, dir, modules);
+            }
+        }
+        AstNode::Match { cases, .. } => {
+            for case in cases {
+                for stmt in &case.body {
+                    collect_imports_from_ast(stmt, dir, modules);
+                }
+            }
+        }
+        AstNode::Def { body, .. } | AstNode::DecoratedDef { body, .. } => {
+            for stmt in body {
+                collect_imports_from_ast(stmt, dir, modules);
+            }
+        }
+        AstNode::Class { body, .. } | AstNode::DecoratedClass { body, .. } => {
+            for stmt in body {
+                collect_imports_from_ast(stmt, dir, modules);
+            }
+        }
+        AstNode::Import { modules: imported } => {
+            for (module, _) in imported {
+                collect_local_module(module, dir, modules);
+            }
+        }
+        AstNode::ImportFrom { module, .. } => {
+            collect_local_module(module, dir, modules);
+        }
         _ => {}
+    }
+}
+
+fn collect_local_module(
+    module: &str,
+    dir: &Path,
+    modules: &mut std::collections::HashMap<String, String>,
+) {
+    if module.starts_with('.') {
+        return;
+    }
+    let name = module.rsplit('.').next().unwrap_or(module);
+    let mut path = dir.to_path_buf();
+    if module.contains('.') {
+        for part in module.split('.') {
+            path.push(part);
+        }
+    } else {
+        path.push(module);
+    }
+    path.set_extension("pycn");
+    if path.exists() && !modules.contains_key(name) {
+        if let Ok(code) = std::fs::read_to_string(&path) {
+            collect_py_modules(&code, &path, modules);
+        }
     }
 }
 
