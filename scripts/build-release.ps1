@@ -42,6 +42,9 @@ if (-not $PyHome) {
     # 回退到系统 Python（仅用于构建/打包，运行时仍使用自带库）
     $PyHome = "C:\Users\$env:USERNAME\AppData\Local\Programs\Python\Python312"
 }
+if (-not (Test-Path $PyHome)) {
+    throw "Python home not found: $PyHome"
+}
 Write-Host "Python home: $PyHome"
 
 foreach ($dll in @("python3.dll","python312.dll","vcruntime140.dll","vcruntime140_1.dll")) {
@@ -54,16 +57,18 @@ $LibSrc = Join-Path $PyHome "Lib"
 if (-not (Test-Path $LibSrc)) {
     $LibSrc = Get-ChildItem -Path $PyHome -Recurse -Directory -Filter "Lib" | Select-Object -First 1 | ForEach-Object { $_.FullName }
 }
-if (Test-Path $LibSrc) {
-    Copy-Item "$LibSrc\*" "$PkgDir\python-stdlib\Lib" -Recurse -Force
+if (-not (Test-Path $LibSrc)) {
+    throw "Python stdlib (Lib) not found under $PyHome"
 }
+Copy-Item "$LibSrc\*" "$PkgDir\python-stdlib\Lib" -Recurse -Force
 $DllsSrc = Join-Path $PyHome "DLLs"
 if (-not (Test-Path $DllsSrc)) {
     $DllsSrc = Get-ChildItem -Path $PyHome -Recurse -Directory -Filter "DLLs" | Select-Object -First 1 | ForEach-Object { $_.FullName }
 }
-if (Test-Path $DllsSrc) {
-    Copy-Item "$DllsSrc\*" "$PkgDir\python-stdlib\DLLs" -Recurse -Force
+if (-not (Test-Path $DllsSrc)) {
+    throw "Python extension modules (DLLs) not found under $PyHome"
 }
+Copy-Item "$DllsSrc\*" "$PkgDir\python-stdlib\DLLs" -Recurse -Force
 
 # 清理
 foreach ($name in @("test","tkinter","idlelib","ensurepip","lib2to3","distutils","site-packages","turtledemo","__pycache__")) {

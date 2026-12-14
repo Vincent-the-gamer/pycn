@@ -28,9 +28,11 @@ const STDLIB_DIR: &str = "python-stdlib";
 
 /// 在 exe_dir 周边查找已有的标准库；找不到则自动下载安装。
 ///
-/// 返回 `python-stdlib/` 目录路径（其中包含 `python3.12/`）。
+/// 返回应作为 `PYTHONHOME` 的目录路径；其中包含 `lib/python3.12/`（Unix）
+/// 或 `Lib/`（Windows）。
 pub fn ensure_stdlib(exe_dir: &Path) -> Result<PathBuf, String> {
     if let Some(found) = find_stdlib(exe_dir) {
+        normalize_stdlib_layout(&found);
         return Ok(found);
     }
 
@@ -55,30 +57,74 @@ pub fn ensure_stdlib(exe_dir: &Path) -> Result<PathBuf, String> {
     }
 }
 
-/// 按优先级查找已有的标准库目录（与旧版 setup_python_home 的搜索顺序一致）
+/// 判断目录是否是一个可用的 Python home。
+/// - Windows: home/Lib
+/// - Unix: home/lib/python3.x
+/// - 兼容旧布局: home/python3.x（随后由 normalize_stdlib_layout 迁移到 lib/ 下）
+fn is_python_home(home: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        home.join("Lib").is_dir()
+    }
+    #[cfg(not(windows))]
+    {
+        has_python3_dir(&home.join("lib")) || has_python3_dir(home)
+    }
+}
+
+#[cfg(not(windows))]
+fn has_python3_dir(dir: &Path) -> bool {
+    fs::read_dir(dir)
+        .map(|entries| {
+            entries.flatten().any(|entry| {
+                entry.path().is_dir() && entry.file_name().to_string_lossy().starts_with("python3.")
+            })
+        })
+        .unwrap_or(false)
+}
+
+/// 按优先级查找已有的标准库目录（返回应作为 PYTHONHOME 的目录）。
 fn find_stdlib(exe_dir: &Path) -> Option<PathBuf> {
     let candidates: Vec<PathBuf> = vec![
         exe_dir.join(STDLIB_DIR),                       // 与二进制同目录
         exe_dir.join("..").join("..").join(STDLIB_DIR), // 项目根目录（开发时）
         exe_dir.join("..").join(STDLIB_DIR),            // 上级目录
-        exe_dir.join("lib"),
-        exe_dir.join("..").join("lib"),
+        exe_dir.to_path_buf(),
+        exe_dir.join(".."),
     ];
 
-    for candidate in candidates {
-        if let Ok(entries) = fs::read_dir(&candidate) {
-            for entry in entries.flatten() {
-                let name = entry.file_name();
-                let name_str = name.to_string_lossy();
-                if entry.path().is_dir() && (name_str.starts_with("python3.") || name_str == "Lib")
-                {
-                    return Some(candidate);
+    candidates
+        .into_iter()
+        .find(|candidate| is_python_home(candidate))
+}
+
+/// 旧版本把标准库直接放在 python-stdlib/python3.x；CPython 在 Unix 上要求
+/// PYTHONHOME/lib/python3.x。这里把旧布局迁移到 lib/ 下，避免升级后无法运行。
+#[cfg(not(windows))]
+fn normalize_stdlib_layout(root: &Path) {
+    if has_python3_dir(&root.join("lib")) {
+        return;
+    }
+    let Ok(entries) = fs::read_dir(root) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if entry.path().is_dir() && name.to_string_lossy().starts_with("python3.") {
+            let lib = root.join("lib");
+            if fs::create_dir_all(&lib).is_ok() {
+                let dest = lib.join(&name);
+                if !dest.exists() {
+                    let _ = fs::rename(entry.path(), dest);
                 }
             }
+            return;
         }
     }
-    None
 }
+
+#[cfg(windows)]
+fn normalize_stdlib_layout(_root: &Path) {}
 
 /// 选择标准库的安装位置：
 /// - 开发构建（二进制位于 target/ 下）→ 项目根目录，避免 cargo clean 后丢失
@@ -192,7 +238,7 @@ fn extract_stdlib(archive_path: &Path, dest: &Path) -> Result<(), String> {
     #[cfg(windows)]
     let target_dir = dest.to_path_buf();
     #[cfg(not(windows))]
-    let target_dir = dest.join("python3.12");
+    let target_dir = dest.join("lib").join("python3.12");
 
     fs::create_dir_all(&target_dir)
         .map_err(|e| format!("创建目录 {} 失败: {e}", target_dir.display()))?;
@@ -263,7 +309,7 @@ fn cleanup_stdlib(dest: &Path) {
     #[cfg(windows)]
     let stdlib_dir = dest.to_path_buf();
     #[cfg(not(windows))]
-    let stdlib_dir = dest.join("python3.12");
+    let stdlib_dir = dest.join("lib").join("python3.12");
 
     for name in [
         "test",
@@ -357,7 +403,7 @@ mod tests {
         extract_stdlib(&archive, &dir).unwrap();
         cleanup_stdlib(&dir);
 
-        let stdlib = dir.join("python3.12");
+        let stdlib = dir.join("lib").join("python3.12");
         assert!(stdlib.join("os.py").exists(), "os.py 应被解压");
         assert!(
             stdlib.join("lib-dynload/_ssl.so").exists(),
@@ -409,7 +455,9 @@ mod tests {
             header.set_size(data.len() as u64);
             header.set_mode(0o644);
             header.set_cksum();
-            builder.append_data(&mut header, path.as_str(), *data).unwrap();
+            builder
+                .append_data(&mut header, path.as_str(), *data)
+                .unwrap();
         }
         // extra bin entry to ensure ignored
         let bin_data = b"bin";
@@ -417,7 +465,9 @@ mod tests {
         header.set_size(bin_data.len() as u64);
         header.set_mode(0o644);
         header.set_cksum();
-        builder.append_data(&mut header, "python/python.exe", &bin_data[..]).unwrap();
+        builder
+            .append_data(&mut header, "python/python.exe", &bin_data[..])
+            .unwrap();
 
         builder.finish().unwrap();
         builder.into_inner().unwrap().finish().unwrap();
@@ -428,12 +478,51 @@ mod tests {
         let stdlib = dir.clone(); // windows target_dir == dest
         assert!(stdlib.join("os.py").exists(), "os.py 应被解压");
         assert!(!stdlib.join("test").exists(), "test 应被清理");
-        assert!(!stdlib.join("site-packages").exists(), "site-packages 应被清理");
+        assert!(
+            !stdlib.join("site-packages").exists(),
+            "site-packages 应被清理"
+        );
         assert!(!stdlib.join("__pycache__").exists(), "__pycache__ 应被清理");
         assert!(
             !dir.join("python").exists() || !dir.join("python/python.exe").exists(),
             "python/ 其它内容不应被解压"
         );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn finds_normalized_stdlib_layout() {
+        let dir = std::env::temp_dir().join(format!("pycn-find-stdlib-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let home = dir.join(STDLIB_DIR);
+        fs::create_dir_all(&home).unwrap();
+
+        #[cfg(windows)]
+        fs::create_dir_all(home.join("Lib")).unwrap();
+        #[cfg(not(windows))]
+        fs::create_dir_all(home.join("lib").join("python3.12")).unwrap();
+
+        assert_eq!(find_stdlib(&dir), Some(home.clone()));
+        assert!(is_python_home(&home));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn migrates_legacy_stdlib_layout() {
+        let dir = std::env::temp_dir().join(format!("pycn-legacy-stdlib-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let legacy = dir.join("python3.12");
+        fs::create_dir_all(&legacy).unwrap();
+        fs::write(legacy.join("os.py"), b"# os\n").unwrap();
+
+        assert!(is_python_home(&dir));
+        normalize_stdlib_layout(&dir);
+
+        assert!(dir.join("lib").join("python3.12").join("os.py").exists());
+        assert!(!legacy.exists());
 
         let _ = fs::remove_dir_all(&dir);
     }

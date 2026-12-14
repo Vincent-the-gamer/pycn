@@ -38,11 +38,11 @@ def is_prime(num):
 
 PyCN 沿用 Python 的语句、表达式和字面量结构，并在执行前把它们翻译回 Python。中文数字、全角符号以及本地 `.pycn` 导入也都在支持范围内。
 
-[语法参考](./syntax.md)列出了全部受支持的关键词、运算符、内置函数和方法，以及尚未实现的语法。
+[语法参考](./syntax.md)列出了全部受支持的关键词、运算符、内置函数、方法和语句，以及当前限制。
 
 ## 安装 PyCN
 
-预编译的二进制文件已发布在 [GitHub Releases](https://github.com/Vincent-the-gamer/pycn/releases)。下载对应平台的压缩包，解压即可使用。
+预编译的完整压缩包已发布在 [GitHub Releases](https://github.com/Vincent-the-gamer/pycn/releases)。下载对应平台的压缩包，解压即可使用；Release 不单独提供裸二进制。
 
 每个发布包已包含 `pycn` 二进制文件和 Python 标准库——无需安装系统 Python 或 Rust 工具链。
 

@@ -25,16 +25,18 @@ else
 fi
 
 # ---- 复制标准库（来自构建缓存的 PBS Python；编译期不再安装到项目根目录） ----
-STDLIB_SRC=$(find "${PROJECT_DIR}/build/python-static" -maxdepth 3 -type d -name "python3.*" ! -path "*/__pycache__/*" 2>/dev/null | head -1)
+STDLIB_SRC=$(find "${PROJECT_DIR}/build/python-static" -maxdepth 5 -type d -path "*/lib/python3.*" ! -path "*/__pycache__/*" 2>/dev/null | head -1)
 
 if [ -z "${STDLIB_SRC}" ]; then
-    echo "::warning::Python stdlib not found in build cache"
+    echo "::error::Python stdlib not found in build cache"
+    exit 1
 else
     echo "Stdlib source: ${STDLIB_SRC}"
-    STDLIB_DEST="${PKG_DIR}/python-stdlib/$(basename "${STDLIB_SRC}")"
+    # CPython 在 POSIX 上要求 $PYTHONHOME/lib/python3.x
+    STDLIB_DEST="${PKG_DIR}/python-stdlib/lib/$(basename "${STDLIB_SRC}")"
     mkdir -p "${STDLIB_DEST}"
 
-    cp -r "${STDLIB_SRC}"/* "${STDLIB_DEST}/" 2>/dev/null || true
+    cp -r "${STDLIB_SRC}"/* "${STDLIB_DEST}/"
 
     # 删除不需要的目录以减小体积（与 CI 发布流程一致）
     rm -rf "${STDLIB_DEST}/test" "${STDLIB_DEST}/tkinter" "${STDLIB_DEST}/idlelib" \

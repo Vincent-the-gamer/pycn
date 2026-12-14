@@ -291,11 +291,12 @@ jobs:
       # ============================================================
       # Step 10: 打包发布产物
       #   产物结构:
-      #     pycn-{platform}-{arch}/
+      #   pycn-{platform}-{arch}/
       #       ├── pycn(.exe)
+      #       ├── libpython3.12.so* / libpython3.12.dylib / python312.dll
       #       └── python-stdlib/
-      #           └── python3.12/
-      #               └── (标准库 .py 文件)
+      #           ├── lib/python3.12/   (Unix)
+      #           └── Lib/ + DLLs/      (Windows)
       # ============================================================
       - name: Package release artifacts
         shell: bash
@@ -336,10 +337,12 @@ jobs:
           if [ "${{ runner.os }}" = "Windows" ]; then
             # Windows: 复制 python312.dll
             PYTHON_DLL=$(find "${PYTHON_HOME}" -maxdepth 3 -name "python312.dll" -type f 2>/dev/null | head -1)
-            if [ -n "$PYTHON_DLL" ]; then
-              cp "$PYTHON_DLL" "${PKG_DIR}/"
-              echo "  Copied: $(basename "$PYTHON_DLL")"
+            if [ -z "$PYTHON_DLL" ]; then
+              echo "::error::python312.dll not found in ${PYTHON_HOME}"
+              exit 1
             fi
+            cp "$PYTHON_DLL" "${PKG_DIR}/"
+            echo "  Copied: $(basename "$PYTHON_DLL")"
             # 也检查 python3.dll
             PYTHON3_DLL=$(find "${PYTHON_HOME}" -maxdepth 3 -name "python3.dll" -type f 2>/dev/null | head -1)
             if [ -n "$PYTHON3_DLL" ]; then
@@ -373,38 +376,46 @@ jobs:
                 install_name_tool -change "$OLD_ID" "@rpath/${DYLIB_NAME}" "${PKG_DIR}/pycn"
               fi
             else
-              echo "  ::warning::libpython3.12.dylib not found in ${PYTHON_HOME}/lib"
+              echo "::error::libpython3.12.dylib not found in ${PYTHON_HOME}/lib"
+              exit 1
             fi
 
           else
             # Linux: 复制 libpython3.12.so*（含符号链接）
             if ls "${PYTHON_HOME}/lib"/libpython3.12.so* 2>/dev/null; then
-              cp -P "${PYTHON_HOME}/lib"/libpython3.12.so* "${PKG_DIR}/" 2>/dev/null || true
+              cp -P "${PYTHON_HOME}/lib"/libpython3.12.so* "${PKG_DIR}/"
               echo "  Copied Python shared libraries:"
-              ls -lh "${PKG_DIR}"/libpython3.12.so* 2>/dev/null || true
+              ls -lh "${PKG_DIR}"/libpython3.12.so*
             else
-              echo "  ::warning::libpython3.12.so* not found in ${PYTHON_HOME}/lib"
+              echo "::error::libpython3.12.so* not found in ${PYTHON_HOME}/lib"
+              exit 1
             fi
           fi
 
           # ---- 复制 Python 标准库 ----
-          # 优先级: lib/python3.x/ > Lib/ (Windows)
-          STDLIB_SRC=$(find "${PYTHON_HOME}" -maxdepth 3 -type d -name "python3.*" ! -path "*/__pycache__/*" 2>/dev/null | head -1)
-
-          if [ -z "$STDLIB_SRC" ]; then
-            # Windows: Lib/ 目录
+          if [ "${{ runner.os }}" = "Windows" ]; then
             STDLIB_SRC=$(find "${PYTHON_HOME}" -maxdepth 2 -type d -name "Lib" 2>/dev/null | head -1)
+          else
+            # 只认 lib/python3.x，避免误选 include/python3.x
+            STDLIB_SRC=$(find "${PYTHON_HOME}/lib" -maxdepth 1 -type d -name "python3.*" 2>/dev/null | head -1)
           fi
 
           if [ -z "$STDLIB_SRC" ]; then
-            echo "::warning::Python stdlib not found, searching..."
+            echo "::error::Python stdlib not found in ${PYTHON_HOME}"
             find "${PYTHON_HOME}" -maxdepth 3 -type d | sort
+            exit 1
           else
             echo "Stdlib source: ${STDLIB_SRC}"
-            STDLIB_DEST="${PKG_DIR}/python-stdlib/$(basename "${STDLIB_SRC}")"
+            if [ "${{ runner.os }}" = "Windows" ]; then
+              # CPython on Windows expects %PYTHONHOME%/Lib
+              STDLIB_DEST="${PKG_DIR}/python-stdlib/$(basename "${STDLIB_SRC}")"
+            else
+              # CPython on POSIX expects $PYTHONHOME/lib/python3.x
+              STDLIB_DEST="${PKG_DIR}/python-stdlib/lib/$(basename "${STDLIB_SRC}")"
+            fi
             mkdir -p "${STDLIB_DEST}"
 
-            cp -r "${STDLIB_SRC}"/* "${STDLIB_DEST}/" 2>/dev/null || true
+            cp -r "${STDLIB_SRC}"/* "${STDLIB_DEST}/"
 
             # 删除不需要的目录以减小体积
             rm -rf "${STDLIB_DEST}/test"        2>/dev/null || true
@@ -429,12 +440,13 @@ jobs:
              if [ -n "$DLLS_SRC" ]; then
                DLLS_DEST="${PKG_DIR}/python-stdlib/DLLs"
                mkdir -p "${DLLS_DEST}"
-               cp -r "${DLLS_SRC}"/* "${DLLS_DEST}/" 2>/dev/null || true
+               cp -r "${DLLS_SRC}"/* "${DLLS_DEST}/"
                rm -rf "${DLLS_DEST}/__pycache__" 2>/dev/null || true
                find "${DLLS_DEST}" -name "*.pyc" -delete 2>/dev/null || true
                echo "  Copied DLLs: $(du -sh "${DLLS_DEST}" | cut -f1)"
              else
-               echo "  ::warning::DLLs directory not found"
+               echo "::error::DLLs directory not found in ${PYTHON_HOME}"
+               exit 1
              fi
            fi
           fi
@@ -457,8 +469,24 @@ jobs:
             mv "${ARCHIVE}" "release/${ARCHIVE}"
           fi
 
-          # 也单独保留原始二进制
-          cp "${BIN_FILE}" "release/pycn-${{ matrix.platform }}-${{ matrix.arch }}${BIN_EXT}"
+          # 不再单独发布裸二进制：它依赖同目录的 python-stdlib/，
+          # 单独下载无法运行，只发布包含标准库的完整压缩包。
+
+          # ---- 冒烟测试：确认打包后的目录真的能运行 ----
+          echo ""
+          echo "--- Smoke test ---"
+          printf 'print("ok")\n' > "${PKG_DIR}/smoke.pycn"
+          OUTPUT=$(
+            cd "${PKG_DIR}"
+            ./pycn${BIN_EXT} run smoke.pycn
+          )
+          OUTPUT=$(printf '%s' "$OUTPUT" | tr -d '\r')
+          rm -f "${PKG_DIR}/smoke.pycn"
+          if [ "$OUTPUT" != "ok" ]; then
+            echo "::error::Packaged pycn failed to run; stdout was: ${OUTPUT}"
+            exit 1
+          fi
+          echo "Smoke test passed: ${OUTPUT}"
 
           echo ""
           echo "=== Release artifacts ==="
@@ -529,7 +557,7 @@ jobs:
           cat > /tmp/release-notes.md << 'NOTES_EOF'
           ## 🚀 PyCN Standalone — 无需安装 Python
 
-          本构建将 CPython 3.12 **静态链接**到 pycn 二进制中，开箱即用。
+          本构建自带 CPython 3.12 运行时与标准库，解压即用。
 
           | 平台 | 架构 | 下载 |
           |------|------|------|
@@ -549,7 +577,8 @@ jobs:
           ./pycn run your_file.pycn
           ```
 
-          > 💡 `pycn` 二进制与 `python-stdlib/` 目录需放在同一目录下。
+          > 💡 `pycn` 二进制需要同目录下的 `python-stdlib/` 才能运行。
+          > 因此 Release 只提供完整压缩包，不单独提供裸二进制。
           NOTES_EOF
 
           # 追加最近一条 commit message

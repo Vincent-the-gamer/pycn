@@ -1,16 +1,19 @@
-Keyword mapping: drom `Python` to `pycn`: `key => value` 
+Keyword mapping: from `Python` to `pycn`: `key => value`
 
-关键词映射：从 `Python` 到 `pycn`: `key => value`
+关键词映射：从 `Python` 到 `pycn`：`key => value`
 
 - `def` => 定义
+- `async` => 异步的 / 异步
 - `if` => 如果
 - `else` => 否则
 - `elif` => 要不然
 - `for` => 迭代
 - `while` => 当
 - `in` => 在
+- `not in` => 不在
 - `is` => 是
-- `not` => 不是
+- `is not` => 不是
+- `not` => 非
 - `and` => 和
 - `or` => 或
 - `None` => 空
@@ -35,7 +38,9 @@ Keyword mapping: drom `Python` to `pycn`: `key => value`
 - `lambda` => 拉姆达
 - `yield` => 产出
 - `await` => 等待
-- `async` => 异步的
 - `with` => 带上
 - `match` => 匹配
 - `case` => 情况
+- `@` => 装饰
+- `:=` => 海象
+- `->` => 箭头
